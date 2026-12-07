@@ -1,20 +1,15 @@
 name: WASM Engine
 
-on:
-  [workflow_dispatch, pull_request]
+on: [workflow_dispatch, pull_request]
 
 jobs:
   wasm-smoke:
-    name: Build engine + Node smoke tests
+    name: Build and test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
 
       - name: Install emsdk
         run: |
@@ -27,11 +22,17 @@ jobs:
           source ~/emsdk/emsdk_env.sh
           ./wasm/build.bash
 
-      - name: Run Node smoke tests
-        run: node tools/smoke/nam-engine-smoke.mjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-      - name: Build ui package
-        working-directory: ui
+      - name: Install
+        run: npm ci
+
+      - name: Test the engine
+        run: npm test
+
+      - name: Typecheck and build the package
         run: |
-          npm ci
+          npm run typecheck
           npm run build

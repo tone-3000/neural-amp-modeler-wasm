@@ -2,7 +2,7 @@
 #
 # A single-threaded, multi-instance wasm module with no Web Audio or threading
 # scaffolding. It is instantiated exactly once inside a hand-written JS
-# AudioWorkletProcessor (ui/src/engine/nam-worklet.ts), which passes the wasm
+# AudioWorkletProcessor (src/worklet.ts), which passes the wasm
 # bytes in directly (no fetch in the worklet scope).
 #
 # This deliberately avoids Emscripten's -sAUDIO_WORKLET / -sWASM_WORKERS /

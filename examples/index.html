@@ -1,0 +1,102 @@
+<!doctype html>
+<!--
+  An amp into a cabinet, from the library. Build the package (`npm run build`),
+  serve the repository root (`npx serve .`) and open /examples/.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>neural-amp-modeler-wasm</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        max-width: 32rem;
+        margin: 4rem auto;
+        padding: 0 1rem;
+      }
+      label {
+        display: block;
+        margin: 1rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>neural-amp-modeler-wasm</h1>
+    <button id="play">Play</button>
+    <label><input id="bypass" type="checkbox" /> Bypass</label>
+    <label
+      >Model
+      <select id="model"></select
+    ></label>
+    <label
+      >Cabinet
+      <select id="ir"></select
+    ></label>
+    <label
+      >Input gain
+      <input id="gain" type="range" min="0" max="4" step="0.01" value="1"
+    /></label>
+    <label><input id="normalize" type="checkbox" checked /> Normalize</label>
+
+    <script type="module">
+      import {
+        Chain,
+        IrNode,
+        NamEngine,
+        fetchIr,
+        fetchModel,
+      } from '../dist/index.js';
+      import { inputs, irs, models } from '../dist/library.js';
+
+      const $ = id => document.getElementById(id);
+      const options = (select, items) =>
+        items.forEach((item, i) =>
+          select.add(new Option(item.name, String(i)))
+        );
+      options($('model'), models);
+      options($('ir'), irs);
+
+      let rig;
+      const start = async () => {
+        const context = new AudioContext();
+        const engine = await NamEngine.attach(context);
+        const amp = await engine.createNode();
+        const cab = new IrNode(context);
+        const chain = new Chain(context, [amp, cab]);
+        chain.output.connect(context.destination);
+
+        const guitar = new Audio(inputs[0].url);
+        guitar.crossOrigin = 'anonymous';
+        guitar.loop = true;
+        context.createMediaElementSource(guitar).connect(chain.input);
+
+        rig = { context, amp, cab, chain, guitar };
+        await Promise.all([loadModel(), loadIr()]);
+        return rig;
+      };
+
+      const loadModel = async () =>
+        rig.amp.loadModel(await fetchModel(models[$('model').value].url));
+      const loadIr = async () => {
+        const ir = irs[$('ir').value];
+        rig.cab.load(await fetchIr(rig.context, ir.url), { mix: ir.mix });
+      };
+
+      $('play').onclick = async () => {
+        const { guitar } = rig ?? (await start());
+        if (guitar.paused) await guitar.play();
+        else guitar.pause();
+        $('play').textContent = guitar.paused ? 'Play' : 'Pause';
+      };
+      $('model').onchange = () => rig && loadModel();
+      $('ir').onchange = () => rig && loadIr();
+      $('bypass').onchange = e => rig?.chain.setBypass(e.target.checked);
+      $('gain').oninput = e =>
+        rig && (rig.amp.inputGain.value = Number(e.target.value));
+      $('normalize').onchange = e => rig?.amp.setNormalize(e.target.checked);
+    </script>
+  </body>
+</html>

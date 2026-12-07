@@ -2,179 +2,220 @@
 
 [![npm version](https://img.shields.io/npm/v/neural-amp-modeler-wasm.svg)](https://www.npmjs.com/package/neural-amp-modeler-wasm)
 
-This is a [TONE3000](https://tone3000.com) WebAssembly port of [Steve Atkinson's Neural Amp Modeler Core](https://github.com/sdatkinson/NeuralAmpModelerCore) DSP library, enabling real-time audio amp modeling directly in the browser without native plugins. The core library is consumed unmodified as a git submodule pinned to its latest release (`v0.5.4`); this repo contains only the wasm engine and the UI package.
+[Neural Amp Modeler](https://github.com/sdatkinson/NeuralAmpModelerCore) in the browser: a WebAssembly engine that runs `.nam` models and impulse responses in real time, as Web Audio nodes. By [TONE3000](https://www.tone3000.com).
 
-The `neural-amp-modeler-wasm` npm package ships the engine, a React player (`T3kPlayer`: mini / compact / full layouts, playlists, sample playback and live input through an audio interface) and an iframe embed bridge, so a tone can be played on tone3000.com, inside a share embed, or on a partner's product page from one code path.
-
-![screenshot](https://raw.githubusercontent.com/tone-3000/neural-amp-modeler-wasm/refs/heads/main/ui/public/screenshot.png)
-
-## Architecture
-
-The wasm engine (v2) is a small single-threaded module with a plain C API
-(`wasm/nam-engine.cpp`) that supports multiple independent NAM instances. It is
-instantiated exactly once inside a hand-written AudioWorklet processor
-(`ui/src/engine/nam-worklet.ts`); the main-thread API (`ui/src/engine/NamEngine.ts`)
-passes the wasm bytes into the worklet, so nothing is fetched from worklet scope.
-
-This deliberately avoids Emscripten's `-sAUDIO_WORKLET`/pthreads/SharedArrayBuffer
-machinery — instantiating a threaded module a second time on the audio thread
-caused a wasm recompile storm in WebKit that crossed the iOS Jetsam memory limit
-at play time. The single-module architecture is inspired by
-[openDAW](https://github.com/andremichelle/openDAW)'s NAM integration.
-
-Consequences:
-
-- No COOP/COEP headers or cross-origin isolation needed (no SharedArrayBuffer).
-- 64 MB initial wasm heap (grows on demand to 512 MB max) instead of 1 GB.
-- All engine assets ship inside the npm package; nothing to host separately.
-- Model load errors are reported cleanly (wasm exceptions) instead of aborting.
-
-Repo layout:
-
-- `core/` — [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore) submodule, pinned to `v0.5.4` (A2 + slimmable models); brings its own Eigen/nlohmann/AudioDSPTools dependencies
-- `wasm/` — the C API and Emscripten build for the engine
-- `ui/` — the npm package: engine JS layer + React player + embed bridge + demo app
-- `ui/public/` — bundled demo library: NAM A2 [models](./ui/public/models/README.md), [IRs](./ui/public/irs/README.md) and DI [inputs](./ui/public/inputs/README.md), served from GitHub by the published package's `DEFAULT_*` lists
-- `tools/smoke/` — Node smoke test for the engine
-
-## Building
-
-Clone with submodules (`git clone --recursive`), or initialize them after the fact:
+It is an engine, not a player. There is no UI and no framework: you get nodes to connect, and a small set of helpers for building things with them.
 
 ```bash
-git submodule update --init --recursive
+npm install neural-amp-modeler-wasm
 ```
 
-### WASM engine build
+## Quick start
 
-Requires Node.js and [Emscripten](https://emscripten.org) (tested with 6.0.x):
+An amp into a cabinet, playing a guitar recording:
+
+```ts
+import {
+  Chain,
+  IrNode,
+  NamEngine,
+  fetchIr,
+  fetchModel,
+} from 'neural-amp-modeler-wasm';
+import { inputs, irs, models } from 'neural-amp-modeler-wasm/library';
+
+const context = new AudioContext();
+const engine = await NamEngine.attach(context);
+
+const amp = await engine.createNode();
+await amp.loadModel(await fetchModel(models[0].url));
+
+const cab = new IrNode(context);
+cab.load(await fetchIr(context, irs[0].url));
+
+const chain = new Chain(context, [amp, cab]);
+chain.output.connect(context.destination);
+
+const guitar = new Audio(inputs[0].url);
+guitar.crossOrigin = 'anonymous';
+context.createMediaElementSource(guitar).connect(chain.input);
+await guitar.play();
+```
+
+Create the `AudioContext` from a user gesture, as browsers require.
+
+## API
+
+### `NamEngine`
+
+One per `AudioContext`. It registers the worklet and fetches the wasm binary once; every node it creates shares one wasm module.
+
+|                                      |                                                               |
+| ------------------------------------ | ------------------------------------------------------------- |
+| `NamEngine.attach(context, assets?)` | The engine for a context. Repeated calls return the same one. |
+| `engine.createNode()`                | A new `NamNode`.                                              |
+
+### `NamNode`
+
+An `AudioWorkletNode` running one model, mono in and mono out. Without a model it passes its input through.
+
+```
+input → inputGain → calibration → model → normalization → outputGain
+```
+
+|                                  |                                                                                                                                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `loadModel(json, { slimSize? })` | Load the contents of a `.nam` file. Resolves with the model's `NamModelInfo`.                                                                                                |
+| `unloadModel()`                  | Back to pass-through.                                                                                                                                                        |
+| `setSlimSize(size)`              | Re-slim a slimmable (A2) model, in `[0, 1]`, without reloading it.                                                                                                           |
+| `setNormalize(on)`               | Loudness normalization. On by default: a model that states its loudness is levelled to −18 dB.                                                                               |
+| `setCalibration(dBu \| null)`    | Input calibration. Off by default. Give the analog level that drives your interface to full scale, and a model that states its capture level is driven as the real gear was. |
+| `inputGain`, `outputGain`        | `AudioParam`s, linear.                                                                                                                                                       |
+| `info`                           | The loaded model's `NamModelInfo`, or `null`.                                                                                                                                |
+| `dispose()`                      | Free the model and stop the node.                                                                                                                                            |
+
+`NamModelInfo` is what a model says about itself: `slimmable`, `slimBreakpoints`, `loudnessDb`, `inputLevelDbu`, `outputLevelDbu`, `sampleRate`.
+
+### `IrNode`
+
+An impulse response with a wet/dry mix: a cabinet at `mix: 1`, a reverb below it.
+
+|                                              |                                                                                                                                                                                 |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new IrNode(context)`                        |                                                                                                                                                                                 |
+| `load(buffer \| null, { mix?, normalize? })` | Load a decoded IR, or `null` to pass through. `normalize` (on by default) scales the IR to unity gain across the guitar band, so a cabinet does not change the level of a tone. |
+| `setMix(mix)`                                | Wet/dry in `[0, 1]`.                                                                                                                                                            |
+| `input`, `output`                            | The nodes to connect.                                                                                                                                                           |
+
+### `Chain`
+
+Stages in series, with a gain at each end and a bypass around them. A stage is a `NamNode`, an `IrNode`, or any `AudioNode` of your own.
+
+```
+input ─┬→ stage → stage → … ─┬→ output
+       └→ bypass ────────────┘
+```
+
+|                               |                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------ |
+| `new Chain(context, stages?)` |                                                                                            |
+| `setStages(stages)`           | Replace the stages, click-free while audio runs.                                           |
+| `setBypass(on)`               | Send the input straight to the output.                                                     |
+| `input`, `output`             | `GainNode`s: connect them, and set `input.gain` / `output.gain` for input and output gain. |
+| `stages`, `bypassed`          |                                                                                            |
+| `dispose()`                   |                                                                                            |
+
+The chain only wires. Each stage keeps its own controls, so anything you can do to a node you can do to it in a chain:
+
+```ts
+const pedal = await engine.createNode();
+await pedal.loadModel(await fetchModel(pedalUrl));
+await chain.setStages([pedal, amp, cab]);
+
+amp.inputGain.value = 2;
+cab.setMix(0.8);
+chain.output.gain.value = 0.5;
+```
+
+### `LiveInput` and `OutputRouter`
+
+For playing through a chain with an instrument plugged into an audio interface.
+
+```ts
+import { LiveInput, OutputRouter } from 'neural-amp-modeler-wasm';
+
+const live = await LiveInput.open(context, { deviceId });
+live.output.connect(chain.input);
+live.selectChannel(1);
+live.setGainDb(6);
+
+const out = new OutputRouter(context, chain.output);
+await out.setDevice(outputDeviceId);
+```
+
+`LiveInput.open` asks for the microphone permission, opens the interface with the browser's voice processing off, and gives you one channel of it as a mono source, with an analyser per channel (`meters`) for level displays. `OutputRouter` sends a node to a chosen output device on every browser.
+
+### `fetchModel` and `fetchIr`
+
+`fetchModel(url)` resolves with a `.nam` file's text; `fetchIr(context, url)` with a decoded `AudioBuffer`. Both cache, so going back to something already loaded is instant.
+
+## Serving the engine files
+
+The engine is three files: your bundle, `nam-worklet.js` and `nam-engine.wasm`. Bundlers that understand `new URL(…, import.meta.url)` (Vite, webpack 5) ship the last two for you. Otherwise copy them from `node_modules/neural-amp-modeler-wasm/dist/` to somewhere you serve, and say where:
+
+```ts
+const engine = await NamEngine.attach(context, { assetBaseUrl: '/engine/' });
+```
+
+An `AudioWorklet` needs a secure context: https, or localhost. Nothing here needs `SharedArrayBuffer` or cross-origin isolation.
+
+## Library
+
+[`library/`](./library) holds open-source content to build and test with: DI [inputs](./library/inputs/README.md), [impulse responses](./library/irs/README.md) and NAM A2 [models](./library/models/README.md). `neural-amp-modeler-wasm/library` lists them by name and URL; the files are served from this repository and are not part of the npm package.
+
+```ts
+import { inputs, irs, models } from 'neural-amp-modeler-wasm/library';
+```
+
+Contributions are welcome. Each folder's README says what it takes.
+
+## Repository
+
+- `core/` — [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore), a submodule pinned to `v0.5.4`
+- `wasm/` — the C API around it and the Emscripten build
+- `src/` — the TypeScript package
+- `library/` — inputs, impulse responses and models
+- `ui/public/` — the same files at the path 3.x releases load them from
+- `examples/` — a page that plays a model
+- `test/` — the engine's tests
+
+The wasm module is small and single-threaded, with a plain C API that runs any number of models. It is instantiated once, inside a hand-written `AudioWorkletProcessor`, and the main thread hands it the wasm bytes. That keeps the heap small (64 MB, growing on demand), avoids the recompile an Emscripten-threaded module triggers on the audio thread in WebKit, and reports a bad model file as an error instead of aborting.
+
+## Development
 
 ```bash
-# One-time emsdk setup
+git clone --recurse-submodules https://github.com/tone-3000/neural-amp-modeler-wasm.git
+cd neural-amp-modeler-wasm
+npm install
+npm run build      # dist/
+npm test           # the engine, in Node
+```
+
+To hear it, serve the repository root and open `examples/`:
+
+```bash
+npx serve .
+```
+
+### Rebuilding the wasm engine
+
+Only needed after changing `wasm/` or `core/`. Requires [Emscripten](https://emscripten.org):
+
+```bash
 git clone https://github.com/emscripten-core/emsdk.git ~/emsdk
 cd ~/emsdk && ./emsdk install latest && ./emsdk activate latest
 
-# Build (from the repo root)
 source ~/emsdk/emsdk_env.sh
 ./wasm/build.bash
 ```
 
-This produces `ui/src/engine/wasm/nam-engine.{js,wasm}` (the ES-module glue and
-the wasm binary), which the UI package bundles into `dist/engine/` at build time.
+This writes `src/wasm/nam-engine.{js,wasm}`, which are checked in.
 
-### UI package and demo app
-
-```bash
-cd ui
-npm install
-npm start        # builds the package, then serves the demo app on :3000
-npm run build    # production build of the npm package into dist/
-```
-
-The dev server serves three pages: `/` (every layout and state of the player
-side by side), `/frame.html` (the reference iframe page a site would host,
-`?tones=0,3&layout=compact&live=0`) and `/embed.html` (a mock partner product
-page that embeds several frames through `embed.js` and logs the `t3k:*` events
-it receives).
-
-## Testing
-
-- **Node smoke test** (no browser; exercises the C API through the glue):
-
-  ```bash
-  cd ui && npm run test:smoke
-  ```
-
-  Covers instance lifecycle, A1/A2 model loads, slimmable sizing, audio
-  processing sanity, error handling, and heap stability across model switches.
-
-- **Typecheck and formatting:**
-
-  ```bash
-  cd ui && npm run typecheck && npm run format:check
-  ```
-
-Upstream's native tools, tests, and benchmarks live in the `core/` submodule;
-build them there with core's own CMake project if needed.
-
-## Publishing the npm package
+### Updating NAM core
 
 ```bash
-cd ui
-npm version <major|minor|patch>   # bumps ui/package.json, tags the commit
-npm publish                       # prepublishOnly: format check, typecheck, smoke test
+cd core && git fetch --tags && git checkout vX.Y.Z && cd ..
+./wasm/build.bash && npm test
 ```
 
-`npm publish` runs `prepare` (clean + build) before packing, so `dist/` is
-always rebuilt from source. The tarball contains `dist/`, `README.md`,
-`CHANGELOG.md` and `LICENSE` only; the demo library under `ui/public/` is not
-published — the package's `DEFAULT_*` lists point at it on GitHub. Use
-`npm pack --dry-run` to inspect the file list first.
-
-## Bumping the core version
-
-```bash
-cd core
-git fetch --tags
-git checkout vX.Y.Z
-cd ..
-./wasm/build.bash && node tools/smoke/nam-engine-smoke.mjs
-git add core && git commit -m "Bump NAM core to vX.Y.Z"
-```
-
-Also update the version string in `nam_getVersion()` (`wasm/nam-engine.cpp`),
-which is hardcoded because the upstream `v0.5.4` tag ships `NAM/version.h` with
-a stale patch number.
-
-## Using the React component
-
-See the [package README](./ui/README.md) for full documentation of the
-`T3kPlayer` React component (tones, layouts, events, theming), the iframe
-embed bridge, and the standalone `neural-amp-modeler-wasm/engine` API.
-
-```tsx
-import { NO_IR, T3kPlayer, T3kPlayerProvider } from "neural-amp-modeler-wasm";
-import "neural-amp-modeler-wasm/styles.css";
-
-function App() {
-  return (
-    <T3kPlayerProvider>
-      <T3kPlayer
-        layout="full"
-        tones={[
-          {
-            id: "ac10",
-            meta: { title: "Vox AC10", subtitle: "Amp Capture", format: "nam" },
-            assets: {
-              models: [{ name: "Vox AC10", url: "/models/ac10.nam" }],
-              irs: [
-                NO_IR,
-                { name: "Celestion", url: "/irs/celestion.wav", default: true },
-              ],
-              inputs: [{ name: "Guitar", url: "/inputs/guitar.wav" }],
-            },
-          },
-        ]}
-        onEvent={(event) => console.log(event)}
-      />
-    </T3kPlayerProvider>
-  );
-}
-```
-
-### Embedding on another site
-
-The same player runs inside a cross-origin `<iframe>`. The frame hands
-`useEmbedBridge().onEvent` to the player; the host page marks its iframes with
-`data-t3k-player` and includes the dependency-free `embed.js` host script
-(`neural-amp-modeler-wasm/embed.js`), which sizes the frames and re-dispatches
-player events as `t3k:*` CustomEvents. Live input works in an embed when the
-host's iframe carries `allow="autoplay; microphone"`. See
-[Embedding in an iframe](./ui/README.md#embedding-in-an-iframe).
+Also update the version string in `nam_getVersion()` (`wasm/nam-engine.cpp`).
 
 ## Credits
 
-- [Steve Atkinson's NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore) — the DSP library this port builds on.
-- [openDAW](https://github.com/andremichelle/openDAW) by André Michelle — the
-  single-module AudioWorklet architecture the v2 engine is based on.
-- [Kutalia's NeuralAmpModelerCore_WASM](https://github.com/Kutalia/NeuralAmpModelerCore_WASM) — prior art for JSON-string model loading in wasm builds.
+- [Steve Atkinson's NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore), the DSP library this is built on.
+- [openDAW](https://github.com/andremichelle/openDAW) by André Michelle, for the single-module AudioWorklet architecture.
+- [Kutalia's NeuralAmpModelerCore_WASM](https://github.com/Kutalia/NeuralAmpModelerCore_WASM), prior art for loading models from JSON in a wasm build.
+
+## License
+
+MIT

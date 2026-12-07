@@ -3,7 +3,7 @@
  *
  * A plain, multi-instance C API around NAM core. This module contains no Web
  * Audio or threading scaffolding: it is instantiated exactly once inside a
- * hand-written JavaScript AudioWorkletProcessor (see ui/src/engine/), which
+ * hand-written JavaScript AudioWorkletProcessor (see src/worklet.ts), which
  * owns all buffer shuttling and message-port plumbing.
  *
  * A single-threaded, non-SharedArrayBuffer module inside a JS worklet avoids
@@ -62,6 +62,8 @@ struct Instance
   float prevDcInput = 0.0f;
   float prevDcOutput = 0.0f;
 
+  // Loudness normalization: on by default, off runs the model at unity.
+  bool normalize = true;
   // Smoothed output gain (loudness normalization).
   float outputGain = 1.0f;
 
@@ -80,7 +82,7 @@ struct Instance
 
   float TargetOutputGain() const
   {
-    if (model == nullptr || !model->HasLoudness())
+    if (!normalize || model == nullptr || !model->HasLoudness())
       return 1.0f;
     const float loudnessDb = (float)model->GetLoudness();
     if (!std::isfinite(loudnessDb) || loudnessDb <= -100.0f || loudnessDb > 0.0f)
@@ -379,6 +381,65 @@ float nam_getLoudness(int id)
   Instance* instance = GetInstance(id);
   if (instance != nullptr && instance->model != nullptr && instance->model->HasLoudness())
     return (float)instance->model->GetLoudness();
+  return 0.0f;
+}
+
+/**
+ * Turn loudness normalization on or off. On (the default), a model that knows
+ * its loudness is levelled to -18 dB; off, every model runs at unity. The
+ * change is smoothed, so it is safe while audio is running.
+ */
+EMSCRIPTEN_KEEPALIVE
+void nam_setNormalize(int id, int on)
+{
+  Instance* instance = GetInstance(id);
+  if (instance != nullptr)
+    instance->normalize = on != 0;
+}
+
+/**
+ * @return 1 if the loaded model states the analog level, in dBu, that its
+ *         input was captured at (the level a full-scale sine corresponds to).
+ */
+EMSCRIPTEN_KEEPALIVE
+int nam_hasInputLevel(int id)
+{
+  Instance* instance = GetInstance(id);
+  return (instance != nullptr && instance->model != nullptr && instance->model->HasInputLevel()) ? 1 : 0;
+}
+
+/**
+ * @return The loaded model's input level in dBu, or 0 when unknown.
+ */
+EMSCRIPTEN_KEEPALIVE
+float nam_getInputLevel(int id)
+{
+  Instance* instance = GetInstance(id);
+  if (instance != nullptr && instance->model != nullptr && instance->model->HasInputLevel())
+    return (float)instance->model->GetInputLevel();
+  return 0.0f;
+}
+
+/**
+ * @return 1 if the loaded model states the analog level, in dBu, of its
+ *         output.
+ */
+EMSCRIPTEN_KEEPALIVE
+int nam_hasOutputLevel(int id)
+{
+  Instance* instance = GetInstance(id);
+  return (instance != nullptr && instance->model != nullptr && instance->model->HasOutputLevel()) ? 1 : 0;
+}
+
+/**
+ * @return The loaded model's output level in dBu, or 0 when unknown.
+ */
+EMSCRIPTEN_KEEPALIVE
+float nam_getOutputLevel(int id)
+{
+  Instance* instance = GetInstance(id);
+  if (instance != nullptr && instance->model != nullptr && instance->model->HasOutputLevel())
+    return (float)instance->model->GetOutputLevel();
   return 0.0f;
 }
 

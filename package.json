@@ -1,0 +1,57 @@
+{
+  "name": "neural-amp-modeler-wasm",
+  "version": "4.0.0",
+  "description": "Neural Amp Modeler in the browser: a WebAssembly engine for .nam models and impulse responses, as Web Audio nodes.",
+  "license": "MIT",
+  "author": "TONE3000",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tone-3000/neural-amp-modeler-wasm.git"
+  },
+  "homepage": "https://github.com/tone-3000/neural-amp-modeler-wasm#readme",
+  "bugs": {
+    "url": "https://github.com/tone-3000/neural-amp-modeler-wasm/issues"
+  },
+  "keywords": [
+    "neural-amp-modeler",
+    "nam",
+    "wasm",
+    "web-audio",
+    "audio-worklet",
+    "guitar",
+    "amp",
+    "impulse-response"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./library": {
+      "types": "./dist/library.d.ts",
+      "default": "./dist/library.js"
+    },
+    "./nam-worklet.js": "./dist/nam-worklet.js",
+    "./nam-engine.wasm": "./dist/nam-engine.wasm"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node test/engine.smoke.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepublishOnly": "npm run format:check && npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "prettier": "^3.0.3",
+    "typescript": "^5.0.0"
+  }
+}

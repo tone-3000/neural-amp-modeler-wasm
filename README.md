@@ -165,6 +165,7 @@ Contributions are welcome. Each folder's README says what it takes.
 - `wasm/` — the C API around it and the Emscripten build
 - `src/` — the TypeScript package
 - `library/` — inputs, impulse responses and models
+- `ui/public/` — the same files at the path 3.x releases load them from
 - `examples/` — a page that plays a model
 - `test/` — the engine's tests
 

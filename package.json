@@ -6,11 +6,11 @@
   "author": "TONE3000",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tone-3000/neural-amp-modeler-wasm.git"
+    "url": "git+https://github.com/tone-3000/nam-wasm.git"
   },
-  "homepage": "https://github.com/tone-3000/neural-amp-modeler-wasm#readme",
+  "homepage": "https://github.com/tone-3000/nam-wasm#readme",
   "bugs": {
-    "url": "https://github.com/tone-3000/neural-amp-modeler-wasm/issues"
+    "url": "https://github.com/tone-3000/nam-wasm/issues"
   },
   "keywords": [
     "neural-amp-modeler",

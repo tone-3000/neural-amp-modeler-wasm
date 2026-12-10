@@ -29,6 +29,8 @@
 #include <NAM/get_dsp.h>
 #include <NAM/slimmable.h>
 
+#include "a2_engine_install.h"
+
 namespace
 {
 
@@ -127,12 +129,14 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE
 int nam_createInstance(float sampleRate, int maxFrames)
 {
-  // The fast tanh approximation is a global NAM-core setting; enable it once.
-  static bool fastTanhEnabled = false;
-  if (!fastTanhEnabled)
+  // Global NAM-core settings, made once: the fast tanh approximation, and
+  // the nam-a2-engine simd engine as the implementation of A2 models.
+  static bool coreConfigured = false;
+  if (!coreConfigured)
   {
     nam::activations::Activation::enable_fast_tanh();
-    fastTanhEnabled = true;
+    nam_a2_engine::install();
+    coreConfigured = true;
   }
 
   auto instance = std::make_unique<Instance>();
@@ -470,10 +474,9 @@ const char* nam_getLastError()
 EMSCRIPTEN_KEEPALIVE
 const char* nam_getVersion()
 {
-  // Hardcoded to the core submodule's pinned release tag rather than derived
-  // from NAM/version.h: the upstream v0.5.4 tag ships version.h with PATCH
-  // mistakenly still set to 3. Update this when bumping the submodule.
-  return "0.5.4";
+  // The NAM core release the core submodule is based on. Update this when
+  // bumping the submodule.
+  return "0.6.1";
 }
 
 } // extern "C"

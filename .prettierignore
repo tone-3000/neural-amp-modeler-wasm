@@ -4,3 +4,4 @@ core
 library
 src/wasm/nam-engine.js
 ui
+nam-a2-engine

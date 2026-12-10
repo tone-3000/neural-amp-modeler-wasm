@@ -9,8 +9,9 @@ if (NOT DEFINED EMSCRIPTEN AND NOT CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
 	message(FATAL_ERROR "This project only supports Emscripten builds; use ./wasm/build.bash (emcmake).")
 endif()
 
-if (NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/core/NAM/dsp.h")
-	message(FATAL_ERROR "core/ submodule is missing; run: git submodule update --init --recursive")
+if (NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/core/NAM/dsp.h"
+		OR NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/nam-a2-engine/engines/simd/a2lite/nam_a2lite.c")
+	message(FATAL_ERROR "A submodule is missing; run: git submodule update --init --recursive")
 endif()
 
 set(CMAKE_CXX_STANDARD 20)
@@ -19,13 +20,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(NAM_DEPS_PATH "${CMAKE_CURRENT_SOURCE_DIR}/core/Dependencies")
 
-# Build the specialized A2 fast-path WaveNet (A2 standard + A2 nano). When ON,
-# models whose config matches the A2 shape signature are routed to a hand-optimized
-# WaveNet implementation instead of the generic one. When OFF, all models go
-# through the generic path.
-option(NAM_ENABLE_A2_FAST "Build the A2 fast-path WaveNet" ON)
-if(NAM_ENABLE_A2_FAST)
-	add_compile_definitions(NAM_ENABLE_A2_FAST)
-endif()
+# NAM core's A2 path: models whose config matches the A2 shape are built by
+# the A2 implementation registered with core (the nam-a2-engine simd engine;
+# see wasm/) instead of the generic WaveNet.
+add_compile_definitions(NAM_ENABLE_A2_FAST)
 
 add_subdirectory(wasm)

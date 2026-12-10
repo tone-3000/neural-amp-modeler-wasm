@@ -12,12 +12,25 @@
 
 file(GLOB_RECURSE NAM_SOURCES ../core/NAM/*.cpp)
 
-add_executable(nam-engine nam-engine.cpp ${NAM_SOURCES})
+# A2 models run on the simd engine of nam-a2-engine (wasm simd128), which
+# nam-engine.cpp registers as NAM core's A2 implementation: its two C files
+# and its NAM core adapter.
+set(NAM_A2_ENGINE ${CMAKE_CURRENT_SOURCE_DIR}/../nam-a2-engine)
+set(NAM_A2_ENGINE_SOURCES
+	${NAM_A2_ENGINE}/engines/simd/a2lite/nam_a2lite.c
+	${NAM_A2_ENGINE}/engines/simd/a2full/nam_a2full.c
+	${NAM_A2_ENGINE}/adapters/nam-core/a2_engine_dsp.cpp
+)
+
+add_executable(nam-engine nam-engine.cpp ${NAM_SOURCES} ${NAM_A2_ENGINE_SOURCES})
 
 target_include_directories(nam-engine PRIVATE
 	../core
 	${NAM_DEPS_PATH}/eigen
 	${NAM_DEPS_PATH}/nlohmann
+	${NAM_A2_ENGINE}/engines/simd/a2lite
+	${NAM_A2_ENGINE}/engines/simd/a2full
+	${NAM_A2_ENGINE}/adapters/nam-core
 )
 
 target_compile_definitions(nam-engine PRIVATE

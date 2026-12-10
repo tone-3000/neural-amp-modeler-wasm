@@ -161,7 +161,8 @@ Contributions are welcome. Each folder's README says what it takes.
 
 ## Repository
 
-- `core/` — [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore), a submodule pinned to `v0.5.4`
+- `core/` — [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore) 0.6.1, a submodule at [TONE3000's fork](https://github.com/tone-3000/NeuralAmpModelerCore), which adds the hook that lets another implementation run A2 models
+- `nam-a2-engine/` — [nam-a2-engine](https://github.com/tone-3000/nam-a2-engine), a submodule: the engine A2 models run on (WebAssembly simd128)
 - `wasm/` — the C API around it and the Emscripten build
 - `src/` — the TypeScript package
 - `library/` — inputs, impulse responses and models
@@ -189,7 +190,7 @@ npx serve .
 
 ### Rebuilding the wasm engine
 
-Only needed after changing `wasm/` or `core/`. Requires [Emscripten](https://emscripten.org):
+Only needed after changing `wasm/`, `core/` or `nam-a2-engine/`. Requires [Emscripten](https://emscripten.org):
 
 ```bash
 git clone https://github.com/emscripten-core/emsdk.git ~/emsdk
@@ -213,6 +214,7 @@ Also update the version string in `nam_getVersion()` (`wasm/nam-engine.cpp`).
 ## Credits
 
 - [Steve Atkinson's NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore), the DSP library this is built on.
+- [nam-a2-engine](https://github.com/tone-3000/nam-a2-engine), the engine A2 models run on.
 - [openDAW](https://github.com/andremichelle/openDAW) by André Michelle, for the single-module AudioWorklet architecture.
 - [Kutalia's NeuralAmpModelerCore_WASM](https://github.com/Kutalia/NeuralAmpModelerCore_WASM), prior art for loading models from JSON in a wasm build.
 

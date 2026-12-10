@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.1.0
+
+### Changed
+
+- A2 models run on the simd engine of
+  [nam-a2-engine](https://github.com/tone-3000/nam-a2-engine). On an Apple M4
+  Max under Node, an A2-Lite model takes 86 ns per sample in place of 226, and
+  an A2-Full model 579 in place of 1,743. The output is the same: bit for bit
+  for A2-Lite, and to −126 dB for A2-Full.
+- NeuralAmpModelerCore 0.6.1. `NamEngine.version` reports `0.6.1`.
+
+No API changes.
+
 ## 4.0.0
 
 The package is the engine alone. The React player, its stylesheet and the

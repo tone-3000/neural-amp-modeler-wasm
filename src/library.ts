@@ -8,7 +8,7 @@
 
 /** Where the library is served from. */
 export const LIBRARY_URL =
-  'https://raw.githubusercontent.com/tone-3000/neural-amp-modeler-wasm/main/library';
+  'https://raw.githubusercontent.com/tone-3000/nam-wasm/main/library';
 
 export interface LibraryItem {
   name: string;

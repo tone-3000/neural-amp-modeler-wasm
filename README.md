@@ -175,7 +175,7 @@ The wasm module is small and single-threaded, with a plain C API that runs any n
 ## Development
 
 ```bash
-git clone --recurse-submodules https://github.com/tone-3000/neural-amp-modeler-wasm.git
+git clone --recurse-submodules https://github.com/tone-3000/nam-wasm.git
 cd neural-amp-modeler-wasm
 npm install
 npm run build      # dist/

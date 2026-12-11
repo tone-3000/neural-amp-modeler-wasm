@@ -476,7 +476,7 @@ const char* nam_getVersion()
 {
   // The NAM core release the core submodule is based on. Update this when
   // bumping the submodule.
-  return "0.6.1";
+  return "0.6.2";
 }
 
 } // extern "C"

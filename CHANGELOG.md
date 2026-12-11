@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.1.1
+
+### Changed
+
+- NeuralAmpModelerCore 0.6.2. `NamEngine.version` reports `0.6.2`.
+
+No API changes.
+
 ## 4.1.0
 
 ### Changed

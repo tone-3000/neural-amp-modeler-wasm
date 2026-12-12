@@ -1,7 +1,7 @@
 [submodule "core"]
 	path = core
-	url = https://github.com/tone-3000/NeuralAmpModelerCore.git
-	branch = feat-a2-pluggable
+	url = https://github.com/sdatkinson/NeuralAmpModelerCore.git
+	branch = main
 [submodule "nam-a2-engine"]
 	path = nam-a2-engine
 	url = https://github.com/tone-3000/nam-a2-engine.git

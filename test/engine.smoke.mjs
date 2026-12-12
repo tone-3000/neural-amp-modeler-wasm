@@ -65,7 +65,7 @@ const M = await createNamEngine({ wasmBinary: await readFile(wasmPath) });
 
 check(
   'module version',
-  M.UTF8ToString(M._nam_getVersion()) === '0.6.2',
+  M.UTF8ToString(M._nam_getVersion()) === '0.7.0',
   M.UTF8ToString(M._nam_getVersion())
 );
 

@@ -161,7 +161,7 @@ Contributions are welcome. Each folder's README says what it takes.
 
 ## Repository
 
-- `core/` — [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore) 0.6.2, a submodule at [TONE3000's fork](https://github.com/tone-3000/NeuralAmpModelerCore), which adds the hook that lets another implementation run A2 models
+- `core/` — [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore) 0.7.0, a submodule
 - `nam-a2-engine/` — [nam-a2-engine](https://github.com/tone-3000/nam-a2-engine), a submodule: the engine A2 models run on (WebAssembly simd128)
 - `wasm/` — the C API around it and the Emscripten build
 - `src/` — the TypeScript package
